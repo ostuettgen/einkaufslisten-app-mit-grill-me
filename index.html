@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Marktgang</title>
+<meta name="claude:search" content="Marktgang ist eine persönliche Einkaufsliste im Look eines Wochenmarkts mit gezeichneten Produkten. Man trägt Einkäufe per Tippen oder aus dem Regal ein, prüft vor dem Einkauf mit einem Kartenstapel, was ausgeht, und hakt im Laden nach Laufweg sortiert ab. Einkaufszettel, Shopping list, Grocery list.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="kopf">
+  <div class="markise" aria-hidden="true"></div>
+  <div class="innen">
+    <nav id="laeden" aria-label="Läden"></nav>
+    <h1 id="titel">Marktgang</h1>
+    <p id="unter"></p>
+    <div id="einladung"></div>
+  </div>
+  <div id="theke" aria-hidden="true"></div>
+</header>
+<main id="liste"></main>
+<div id="leiste">
+  <div id="meldung" role="status"></div>
+  <div id="vorschlaege"></div>
+  <form id="neu" autocomplete="off">
+    <button type="button" id="regalauf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18M21 3v18M3 11h18M3 19h18M7 11V6h4v5M14 11V4h3v7M7 19v-4h3v4M13 19v-5h5v5"/></svg>Regal</button>
+    <input id="feld" aria-label="Produkte eintragen" placeholder="2 Milch, Brot, 500 g Hack" enterkeyhint="done" autocapitalize="sentences">
+    <button id="dazu" aria-label="Auf die Liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+  </form>
+</div>
+<dialog id="regal" aria-labelledby="regalh"></dialog>
+<dialog id="blatt" aria-label="Eintrag bearbeiten"></dialog>
+<dialog id="laden" aria-labelledby="ladenh"></dialog>
+<dialog id="check" aria-labelledby="checkh"></dialog>
+<script src="zeichnungen.js"></script>
+<script src="katalog.js"></script>
+<script src="logik.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

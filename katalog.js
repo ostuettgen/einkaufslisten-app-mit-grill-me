@@ -1,9 +1,9 @@
-// Abteilungen in typischer Supermarkt-Reihenfolge: id, Name, Farbe
+// Abteilungen in typischer Supermarkt-Reihenfolge: id, Name
 const ABT = [
-  ['obst', 'Obst & Gemüse', '#96d64b'], ['brot', 'Brot & Gebäck', '#ffb648'], ['fleisch', 'Fleisch & Fisch', '#ff8d80'],
-  ['kuehl', 'Kühlregal', '#8fcbfa'], ['vorrat', 'Vorräte', '#ffdb3a'], ['frueh', 'Frühstück & Kaffee', '#e2a676'],
-  ['suess', 'Süßes & Salziges', '#ff9fc9'], ['getraenke', 'Getränke', '#4fd1bd'], ['tk', 'Tiefkühl', '#bfe4ec'],
-  ['drogerie', 'Drogerie', '#c9b6ff'], ['haushalt', 'Haushalt', '#aebfd0'], ['sonst', 'Sonstiges', '#e4e0ee'],
+  ['obst', 'Obst & Gemüse'], ['brot', 'Brot & Gebäck'], ['fleisch', 'Fleisch & Fisch'],
+  ['kuehl', 'Kühlregal'], ['vorrat', 'Vorräte'], ['frueh', 'Frühstück & Kaffee'],
+  ['suess', 'Süßes & Salziges'], ['getraenke', 'Getränke'], ['tk', 'Tiefkühl'],
+  ['drogerie', 'Drogerie'], ['haushalt', 'Haushalt'], ['sonst', 'Sonstiges'],
 ];
 // Name | übliche Tage zwischen zwei Einkäufen | Zeichnung | andere Namen
 const ROH = {

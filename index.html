@@ -3,23 +3,28 @@
 <head>
 <meta charset="utf-8">
 <title>Marktgang</title>
-<meta name="claude:search" content="Marktgang ist eine persönliche Einkaufsliste im Look eines Wochenmarkts mit gezeichneten Produkten. Man trägt Einkäufe per Tippen oder aus dem Regal ein, prüft vor dem Einkauf mit einem Kartenstapel, was ausgeht, und hakt im Laden nach Laufweg sortiert ab. Einkaufszettel, Shopping list, Grocery list.">
+<meta name="claude:search" content="Marktgang ist eine persönliche Einkaufsliste, die wie ein Kassenbon aus dem Drucker kommt, mit gezeichneten Produkten in Schwarz auf Thermopapier. Man trägt Einkäufe per Tippen oder aus dem Regal ein, prüft vorher mit einem Kartenstapel, was ausgeht, und scannt im Laden nach Laufweg sortiert ab. Einkaufszettel, Shopping list, Grocery list.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<meta name="theme-color" content="#2c2b33">
+<meta name="apple-mobile-web-app-title" content="Marktgang">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@900&family=Sometype+Mono:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header id="kopf">
-  <div class="markise" aria-hidden="true"></div>
-  <div class="innen">
-    <nav id="laeden" aria-label="Läden"></nav>
-    <h1 id="titel">Marktgang</h1>
-    <p id="unter"></p>
-    <div id="einladung"></div>
-  </div>
-  <div id="theke" aria-hidden="true"></div>
+  <nav id="laeden" aria-label="Läden"></nav>
+  <div class="schlitz" aria-hidden="true"></div>
 </header>
-<main id="liste"></main>
+<div id="bon">
+  <h1 id="titel">Marktgang</h1>
+  <p id="datum"></p>
+  <p id="unter"></p>
+  <div id="einladung"></div>
+  <main id="liste"></main>
+</div>
 <div id="leiste">
   <div id="meldung" role="status"></div>
   <div id="vorschlaege"></div>

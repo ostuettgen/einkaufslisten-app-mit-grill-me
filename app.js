@@ -1,9 +1,9 @@
 const $ = id => document.getElementById(id);
 const ruhig = matchMedia('(prefers-reduced-motion:reduce)');
 const jetzt = () => Date.now();
-const ABTNAME = Object.fromEntries(ABT.map(a => [a[0], a[1]])), FARBE = Object.fromEntries(ABT.map(a => [a[0], a[2]]));
+const ABTNAME = Object.fromEntries(ABT.map(a => [a[0], a[1]]));
 const FOLGE = ABT.map(a => a[0]);
-const LAEDEN = [{ id: 's1', name: 'Supermarkt' }, { id: 's2', name: 'Drogerie' }];
+const LAEDEN = [{ id: 's1', name: 'Aldi' }, { id: 's2', name: 'Edeka' }];
 
 /* ---------- Speicher: sofort lokal, danach ins Konto. Offene Änderungen überleben Funklöcher. ---------- */
 let docs = {}, server = {}, offen = {}, uid = null, ort = null, bereit = false, nurHier = false, stoerung = '';
@@ -90,10 +90,10 @@ function produktTeil(name, felder) {
 const bildVon = name => zeichnung(kennt(name).k?.bild, name);
 const suche = (name, l) => { const k = kennt(name).kanon; return dinge(l).find(i => kennt(i.name).kanon === k); };
 function faellige() {
-  const erster = laden().id === laeden()[0].id, t = jetzt();
+  const t = jetzt();   // gilt für alle Läden: Was zu Hause fehlt, hängt nicht am Laden
   const auf = new Set(Object.values(docs).filter(d => d.art === 'i').map(d => pid(kennt(d.name).kanon)));
-  const namen = new Set(Object.values(docs).filter(d => d.art === 'p' && (d.laden === laden().id || (erster && !laeden().some(l => l.id === d.laden)))).map(d => d.name));
-  const grund = new Set(erster ? GRUNDSTOCK.filter(n => !docs[pid(n)] || namen.has(n)) : []);
+  const namen = new Set(Object.values(docs).filter(d => d.art === 'p').map(d => d.name));
+  const grund = new Set(GRUNDSTOCK);
   return [...new Set([...namen, ...grund])].filter(n => !auf.has(pid(n))).map(n => { const p = produkt(n); return { ...p, r: faelligkeit(p, t, grund.has(n)) }; }).filter(p => p.r > 0).sort((a, b) => b.r - a.r).slice(0, 14);
 }
 
@@ -132,6 +132,8 @@ function trageEin(teile) {
   tu(() => {
     const r = teile.map(x => [x.name, lege(x.name, x.n, x.e)]);
     if (r.length > 1) return r.length + ' Sachen eingetragen';
+    const auch = r[0][1] === 'neu' && laeden().find(l => l.id !== laden().id && suche(r[0][0], l.id));
+    if (auch) return `Notiert: ${r[0][0]}. Steht auch bei ${auch.name}`;
     return { neu: 'Notiert: ', mehr: 'Menge angepasst: ', schon: 'Schon auf der Liste: ' }[r[0][1]] + r[0][0];
   });
 }
@@ -157,6 +159,20 @@ function raeumeAuf(l) {
     return r.neu ? `Eingeräumt. Neu im Laufweg: ${ABTNAME[r.neu[0]]} vor ${ABTNAME[r.neu[1]]}` : fertig.length === 1 ? 'Eingeräumt: ' + fertig[0].name : fertig.length + ' Sachen eingeräumt';
   });
 }
+// Der fertige Bon wird abgerissen, darunter druckt der nächste.
+function reisseAb() {
+  if (!ruhig.matches) {
+    const alt = $('bon'), r = alt.getBoundingClientRect(), k = alt.cloneNode(true);
+    k.removeAttribute('id'); k.className = 'abriss'; k.inert = true; k.setAttribute('aria-hidden', 'true');
+    for (const e of k.querySelectorAll('[id]')) { e.classList.add('k-' + e.id); e.removeAttribute('id'); }
+    for (const e of k.querySelectorAll('[data-k]')) e.removeAttribute('data-k');
+    k.style.cssText = `top:${r.top}px;left:${r.left}px;width:${r.width}px`;
+    document.body.append(k);
+    k.animate([{ transform: 'none' }, { transform: 'translateY(14px) rotate(-1.5deg)', offset: .25 }, { transform: 'translate(-12vw,110vh) rotate(-13deg)' }], { duration: 800, easing: 'cubic-bezier(.5,0,.8,.5)' }).finished.finally(() => k.remove());
+  }
+  raeumeAuf(laden().id); scrollTo(0, 0);
+  if (!ruhig.matches) $('bon').animate([{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 900, easing: 'steps(14)' });
+}
 function aufraeumenWennAlt() {
   for (const l of laeden()) { const f = dinge(l.id).filter(i => i.done); if (f.length && jetzt() - Math.max(...f.map(i => i.am)) > 4 * 36e5) raeumeAuf(l.id); }
 }
@@ -165,21 +181,24 @@ function aufraeumenWennAlt() {
 const HAKEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-12"/></svg>';
 const PUNKTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19" cy="12" r="2.3"/></svg>';
 const sachen = n => n === 1 ? 'Eine Sache' : n + ' Sachen';
-let thekeAlt = '';
 function zeigeKopf() {
   $('laeden').innerHTML = laeden().map(l => `<button data-laden="${esc(l.id)}" ${l.id === laden().id ? 'aria-current="true"' : ''}>${esc(l.name)}</button>`).join('') + '<button class="mehr" data-weg>Laufweg</button>';
-  const a = dinge(), auf = a.filter(i => !i.done && !i.fehlt), fertig = a.filter(i => i.done), st = new Set(auf.map(i => i.abt)).size;
-  $('titel').textContent = auf.length ? `${sachen(auf.length)} an ${st === 1 ? 'einem Stand' : st + ' Ständen'}` : fertig.length ? 'Alles im Korb' : 'Was brauchst du?';
-  $('unter').textContent = stoerung || (fertig.length && auf.length ? `${fertig.length} von ${fertig.length + auf.length} schon im Korb` : '');
-  $('unter').hidden = !$('unter').textContent;
-  const f = fertig.length ? [] : faellige(), erst = !Object.values(docs).some(d => d.art === 'p');
+  const a = dinge(), offene = a.filter(i => !i.done && !i.fehlt).length, fertig = a.filter(i => i.done).length;
+  $('titel').textContent = laden().name;
+  $('datum').innerHTML = `<span>${new Date().toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}</span><b>${offene ? offene + ' offen' : fertig ? 'Alles im Korb' : 'Noch leer'}</b>`;
+  $('unter').textContent = stoerung; $('unter').hidden = !stoerung;
+  const f = fertig ? [] : faellige(), erst = !Object.values(docs).some(d => d.art === 'p');
   $('einladung').innerHTML = f.length ? `<button data-check>${bildVon(f[0].name)}<span>${erst ? 'Kurz nachsehen, was zu Hause fehlt' : f.length === 1 ? 'Vielleicht bald alle: ' + esc(f[0].name) : f.length + ' Sachen gehen vielleicht aus. Nachsehen'}</span></button>` : '';
-  const folg = folge(), theke = auf.sort((x, y) => folg.indexOf(x.abt) - folg.indexOf(y.abt) || x.t - y.t).slice(0, innerWidth < 600 ? 10 : 18);
-  const html = (theke.length ? theke.map(i => `<span data-k="t${i.id}">${bildVon(i.name)}</span>`) : ['Äpfel', 'Brot', 'Milch', 'Käse', 'Tomaten'].map(n => `<span>${bildVon(n)}</span>`)).join('');
-  if (html !== thekeAlt) { $('theke').innerHTML = thekeAlt = html; $('theke').className = theke.length ? '' : 'ohne'; }
+}
+// Strichcode aus den Einträgen: Jeder gescannte Eintrag druckt seine Striche.
+function strichcode(a) {
+  return `<div class="code" aria-hidden="true">${a.map(i => {
+    let h = 7; for (const c of i.name) h = (h * 31 + c.codePointAt(0)) >>> 0;
+    return `<span class="${i.done ? 'da' : ''}">${[0, 1, 2, 3].map(n => `<i style="flex-grow:${1 + (h >>> n * 3) % 3};margin-right:${1 + (h >>> n * 2 + 5) % 3}px"></i>`).join('')}</span>`;
+  }).join('')}</div>`;
 }
 const zeile = i => `<div class="zeile ${i.done ? 'fertig' : ''}" data-k="${i.id}"><span class="weg">Gibt’s nicht</span><div class="vorn">
-<button class="haken" id="h${i.id}" data-hake="${i.id}" aria-pressed="${!!i.done}">${bildVon(i.name)}<b>${esc(i.name)}</b>${menge(i.n, i.e) ? `<span class="preis">${esc(menge(i.n, i.e))}</span>` : ''}</button>
+<button class="haken" id="h${i.id}" data-hake="${i.id}" aria-pressed="${!!i.done}">${bildVon(i.name)}<b>${esc(i.name)}</b><span class="punkte"></span><span class="preis">${esc(menge(i.n, i.e) || '1')}</span></button>
 <button class="mehr3" id="m${i.id}" data-blatt="${i.id}" aria-label="${esc(i.name)} bearbeiten">${PUNKTE}</button></div></div>`;
 function zeigeListe() {
   const a = dinge(), da = a.filter(i => !i.fehlt), weg = a.filter(i => i.fehlt);
@@ -187,11 +206,15 @@ function zeigeListe() {
   let h = folge().map(abt => {
     const s = da.filter(i => i.abt === abt).sort((x, y) => unten(x) - unten(y) || x.t - y.t); if (!s.length) return '';
     const o = s.filter(i => !i.done).length;
-    return `<section class="band" style="--c:${FARBE[abt]}"><div class="innen"><h2>${ABTNAME[abt]}<small>${o ? 'noch ' + o : 'erledigt'}</small></h2><div class="zeilen">${s.map(zeile).join('')}</div></div></section>`;
+    return `<section class="band"><h2>${ABTNAME[abt]}<small>${o ? 'noch ' + o : 'erledigt'}</small></h2>${s.map(zeile).join('')}</section>`;
   }).join('');
-  if (weg.length) h += `<section class="band" style="--c:#d9d4e6"><div class="innen"><h2>Gab’s nicht</h2><p class="klein" style="margin:0;color:inherit">Bleibt für den nächsten Einkauf stehen.</p><div class="zeilen">${weg.map(zeile).join('')}</div></div></section>`;
-  if (!a.length) h = `<div class="innen leer"><h2>Der Stand ist noch leer</h2>Schreib unten rein, was du brauchst, gern mehreres auf einmal. Oder nimm es dir aus dem Regal.</div>`;
-  else if (a.some(i => i.done)) h += `<div class="innen" id="schluss"><button class="knopf" data-fertig>Einkauf fertig</button><span>${da.some(i => !i.done) ? 'Räumt Abgehaktes weg, der Rest bleibt stehen.' : 'Räumt die Liste leer.'}</span></div>`;
+  if (weg.length) h += `<section class="band"><h2>Gab’s nicht</h2><p class="klein">Bleibt für den nächsten Einkauf stehen.</p>${weg.map(zeile).join('')}</section>`;
+  if (!a.length) h = `<div class="leer"><h2>Leerer Bon</h2>Schreib unten rein, was du brauchst, gern mehreres auf einmal. Oder nimm es dir aus dem Regal.</div>`;
+  else {
+    const n = da.filter(i => i.done).length, reihe = folge();
+    h += `<div class="summe"><span>Gescannt</span><b>${n} von ${da.length}</b></div>${strichcode([...da].sort((x, y) => reihe.indexOf(x.abt) - reihe.indexOf(y.abt) || x.t - y.t))}`;
+  }
+  if (a.some(i => i.done)) h += `<div id="schluss"><button class="knopf" data-fertig>Einkauf fertig</button><span>${da.some(i => !i.done) ? 'Reißt den Bon ab. Offenes kommt auf den nächsten.' : 'Reißt den Bon ab.'}</span></div>`;
   $('liste').innerHTML = h;
 }
 function zeige() {
@@ -207,7 +230,7 @@ function zeige() {
     else if (Math.abs(v.top - n.top) + Math.abs(v.left - n.left) > 1 && Math.abs(v.top - n.top) < 1200) e.animate([{ transform: `translate(${v.left - n.left}px,${v.top - n.top}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
     if (haken[e.dataset.k] === false && e.classList.contains('fertig')) {
       e.querySelector('b').animate([{ backgroundSize: '0 4px' }, { backgroundSize: '100% 4px' }], { duration: 280 });
-      e.querySelector('.z').animate([{ transform: 'none' }, { transform: 'scale(1.25) rotate(8deg)' }, { transform: 'scale(.72) rotate(-14deg)' }], { duration: 380 });
+      e.animate([{ top: '0', opacity: 1 }, { top: '100%', opacity: 1, offset: .9 }, { top: '100%', opacity: 0 }], { duration: 360, easing: 'ease-in-out', pseudoElement: '::after' });
     }
   }
 }
@@ -261,10 +284,10 @@ $('liste').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.hake) hake(b.dataset.hake);
   else if (b.dataset.blatt) oeffneBlatt(b.dataset.blatt);
-  else if ('fertig' in b.dataset) { raeumeAuf(laden().id); scrollTo({ top: 0, behavior: ruhig.matches ? 'auto' : 'smooth' }); }
+  else if ('fertig' in b.dataset) reisseAb();
 });
-$('kopf').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+document.addEventListener('click', e => {
+  const b = e.target.closest('#kopf button, #einladung button'); if (!b) return;
   if (b.dataset.laden) { aktiv = b.dataset.laden; try { localStorage.setItem('marktgang-laden', aktiv); } catch { } zeige(); }
   else if ('weg' in b.dataset) oeffneLaden();
   else if ('check' in b.dataset) starteCheck();
@@ -281,7 +304,6 @@ let bid = null;
 function oeffneBlatt(id) { bid = id; maleBlatt(); auf($('blatt')); }
 function maleBlatt() {
   const i = docs[bid]; if (!i) return $('blatt').close(); const p = produkt(i.name);
-  $('blatt').style.setProperty('--c', FARBE[i.abt]);
   $('blatt').innerHTML = `<div class="kante"><h2 tabindex="-1">Eintrag ändern</h2><button class="zu" data-zu>Fertig</button></div><div class="inhalt">
 <div class="gross">${bildVon(i.name)}<label style="flex:1;margin:0" for="bname">Name<input class="eing" id="bname" maxlength="60" value="${esc(i.name)}"></label></div>
 <div class="reihe"><div><label style="margin-bottom:4px">Menge</label><div class="stufen"><button data-m="-1" aria-label="Weniger">−</button><output id="bmenge">${String(i.n).replace('.', ',')}</output><button data-m="1" aria-label="Mehr">+</button></div></div>
@@ -313,7 +335,7 @@ $('blatt').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.
 
 /* ---------- Regal ---------- */
 let regalAbt = 'oft';
-$('regalauf').onclick = () => { feld.blur(); $('regal').innerHTML = `<div class="kante"><h2 id="regalh" tabindex="-1">Aus dem Regal</h2><button class="zu" data-zu>Fertig</button><div id="wahl">${[['oft', 'Häufig', '#ffdb3a'], ...ABT.filter(a => a[0] !== 'sonst')].map(a => `<button data-r="${a[0]}" style="--c:${a[2]}">${esc(a[1])}</button>`).join('')}</div></div><div class="inhalt"><div class="brett" id="brett"></div></div>`; maleRegal(); auf($('regal')); };
+$('regalauf').onclick = () => { feld.blur(); $('regal').innerHTML = `<div class="kante"><h2 id="regalh" tabindex="-1">Aus dem Regal</h2><button class="zu" data-zu>Fertig</button><div id="wahl">${[['oft', 'Häufig'], ...ABT.filter(a => a[0] !== 'sonst')].map(a => `<button data-r="${a[0]}">${esc(a[1])}</button>`).join('')}</div></div><div class="inhalt"><div class="brett" id="brett"></div></div>`; maleRegal(); auf($('regal')); };
 function maleRegal() {
   const eig = Object.values(docs).filter(d => d.art === 'p');
   const namen = regalAbt === 'oft' ? haeufig().slice(0, 48) : [...new Set([...eig.filter(d => d.abt === regalAbt && d.n > 0).sort((a, b) => b.n - a.n).map(d => d.name), ...KATALOG.filter(k => k.abt === regalAbt).map(k => k.name)])];
@@ -338,7 +360,7 @@ function maleLaden() {
   $('laden').innerHTML = `<div class="kante"><h2 id="ladenh" tabindex="-1">Laufweg</h2><button class="zu" data-zu>Fertig</button></div><div class="inhalt">
 <label for="lname" style="margin-top:0">Name des Ladens<input class="eing" id="lname" maxlength="30" value="${esc(l.name)}"></label>
 <p class="klein">Zieh die Abteilungen in die Reihenfolge, in der du durchläufst. ${w?.touren ? `Aus ${w.touren === 1 ? 'einem Einkauf' : w.touren + ' Einkäufen'} mitgelernt.` : 'Hakst du direkt am Regal ab, lerne ich deinen Weg mit.'}</p>
-<ul id="weg">${f.map((a, i) => `<li data-a="${a}" style="--c:${FARBE[a]}"><div class="griff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14"/></svg></div><span>${esc(ABTNAME[a])}</span><button class="pfeil" data-s="-1" aria-label="${esc(ABTNAME[a])} nach oben" ${i ? '' : 'disabled'}>${PFEIL('M6 15l6-6 6 6')}</button><button class="pfeil" data-s="1" aria-label="${esc(ABTNAME[a])} nach unten" ${i < f.length - 1 ? '' : 'disabled'}>${PFEIL('M6 9l6 6 6-6')}</button></li>`).join('')}</ul>
+<ul id="weg">${f.map((a, i) => `<li data-a="${a}"><div class="griff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14"/></svg></div><span>${esc(ABTNAME[a])}</span><button class="pfeil" data-s="-1" aria-label="${esc(ABTNAME[a])} nach oben" ${i ? '' : 'disabled'}>${PFEIL('M6 15l6-6 6 6')}</button><button class="pfeil" data-s="1" aria-label="${esc(ABTNAME[a])} nach unten" ${i < f.length - 1 ? '' : 'disabled'}>${PFEIL('M6 9l6 6 6-6')}</button></li>`).join('')}</ul>
 <div class="taten">${laeden().length < 4 ? '<button class="knopf hell" data-l="neu">Weiterer Laden</button>' : ''}${laeden().length > 1 ? '<button class="knopf hell" data-l="weg">Diesen Laden entfernen</button>' : ''}</div></div>`;
 }
 const wegSpeichern = f => { const w = docs['weg_' + laden().id] || {}; voll('weg_' + laden().id, { art: 'w', folge: f, stimmen: {}, touren: w.touren || 0 }); sende(); };
@@ -381,7 +403,7 @@ const grund = p => p.last ? `Zuletzt ${tage((jetzt() - p.last) / TAG)} gekauft,<
 function maleCheck() {
   const rest = ck.karten.slice(ck.i, ck.i + 3), n = ck.karten.length - ck.i;
   $('checkh').textContent = n ? (n === 1 ? 'Letzte Karte' : 'Noch ' + n + ' Karten') : '';
-  $('stapel').innerHTML = rest.length ? rest.map((p, j) => `<div class="karte" style="--c:${FARBE[p.abt]};z-index:${3 - j};transform:translateY(${-j * 13}px) scale(${1 - j * .05}) rotate(${[0, 2.5, -2][j]}deg)"><em class="nein">Brauche ich</em><em class="ja">Noch da</em>${bildVon(p.name)}<b>${esc(p.name)}</b><p>${grund(p)}</p></div>`).join('')
+  $('stapel').innerHTML = rest.length ? rest.map((p, j) => `<div class="karte" style="z-index:${3 - j};transform:translateY(${-j * 13}px) scale(${1 - j * .05}) rotate(${[0, 2.5, -2][j]}deg)"><em class="nein">Brauche ich</em><em class="ja">Noch da</em>${bildVon(p.name)}<b>${esc(p.name)}</b><p>${grund(p)}</p></div>`).join('')
     : `<div id="fertigbild"><div class="korb">${ck.dazu.map(bildVon).join('')}</div><h2>${ck.dazu.length ? sachen(ck.dazu.length) + ' dazu' : 'Alles noch da'}</h2><p>${ck.dazu.length ? 'Steht jetzt auf deiner Liste.' : 'Dann brauchst du nur, was schon auf der Liste steht.'}</p></div>`;
   $('urteil').innerHTML = rest.length ? `<button class="knopf hell" data-u="da">Noch da</button><button class="knopf ja" data-u="los">Brauche ich</button><button class="zu" data-u="zurueck" ${ck.i ? '' : 'disabled style="visibility:hidden"'}>Zurück</button><button class="zu" data-u="nie">Kaufe ich nie</button>`
     : `<button class="knopf ja" data-zu>Zur Liste</button>`;

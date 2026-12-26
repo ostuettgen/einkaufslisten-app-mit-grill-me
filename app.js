@@ -16,7 +16,11 @@ function mische() {
   docs = { ...server };
   for (const [id, op] of Object.entries(offen)) { const d = angewandt(server[id], op); if (d) docs[id] = d; else delete docs[id]; }
 }
-function merke() { try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ uid, server, offen })); } catch { } }
+const EIGEN = !window.claude;   // eigene Adresse statt Claude: Daten liegen nur auf diesem Gerät
+function merke() {
+  try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ uid, server, offen })); }
+  catch { if (EIGEN) { stoerung = 'Dein Browser speichert gerade nichts. Einträge gehen beim Schließen verloren.'; zeigeKopf(); } }
+}
 function teil(id, felder) {
   const o = offen[id];
   docs[id] = { ...docs[id], ...felder };
@@ -55,7 +59,7 @@ async function verbinde() {
   try { const [d, u] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]); db = d; id = u && await u.id(); } catch { }
   if (!db || !id) {
     clearTimeout(wacht); nurHier = true; bereit = true;
-    stoerung = 'Deine Liste liegt nur auf diesem Gerät, weil gerade kein Konto verbunden ist.'; sende(); aufraeumenWennAlt(); zeige(); return;
+    stoerung = EIGEN ? '' : 'Deine Liste liegt nur auf diesem Gerät, weil gerade kein Konto verbunden ist.'; sende(); aufraeumenWennAlt(); zeige(); return;
   }
   if (uid && uid !== id) { server = {}; offen = {}; mische(); zeige(); }
   uid = id; ort = db.collection('data/users/' + id);
@@ -361,7 +365,9 @@ function maleLaden() {
 <label for="lname" style="margin-top:0">Name des Ladens<input class="eing" id="lname" maxlength="30" value="${esc(l.name)}"></label>
 <p class="klein">Zieh die Abteilungen in die Reihenfolge, in der du durchläufst. ${w?.touren ? `Aus ${w.touren === 1 ? 'einem Einkauf' : w.touren + ' Einkäufen'} mitgelernt.` : 'Hakst du direkt am Regal ab, lerne ich deinen Weg mit.'}</p>
 <ul id="weg">${f.map((a, i) => `<li data-a="${a}"><div class="griff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14"/></svg></div><span>${esc(ABTNAME[a])}</span><button class="pfeil" data-s="-1" aria-label="${esc(ABTNAME[a])} nach oben" ${i ? '' : 'disabled'}>${PFEIL('M6 15l6-6 6 6')}</button><button class="pfeil" data-s="1" aria-label="${esc(ABTNAME[a])} nach unten" ${i < f.length - 1 ? '' : 'disabled'}>${PFEIL('M6 9l6 6 6-6')}</button></li>`).join('')}</ul>
-<div class="taten">${laeden().length < 4 ? '<button class="knopf hell" data-l="neu">Weiterer Laden</button>' : ''}${laeden().length > 1 ? '<button class="knopf hell" data-l="weg">Diesen Laden entfernen</button>' : ''}</div></div>`;
+<div class="taten">${laeden().length < 4 ? '<button class="knopf hell" data-l="neu">Weiterer Laden</button>' : ''}${laeden().length > 1 ? '<button class="knopf hell" data-l="weg">Diesen Laden entfernen</button>' : ''}</div>
+${EIGEN ? `<h2 style="font-size:20px;margin-top:30px">Sicherung</h2><p class="klein">Deine Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, zum Beispiel vor einem Handywechsel.</p>
+<div class="taten"><button class="knopf hell" data-l="sichern">Sicherung speichern</button><button class="knopf hell" data-l="holen">Sicherung einspielen</button></div><input type="file" id="sicherung" accept=".json,application/json" hidden>` : ''}</div>`;
 }
 const wegSpeichern = f => { const w = docs['weg_' + laden().id] || {}; voll('weg_' + laden().id, { art: 'w', folge: f, stimmen: {}, touren: w.touren || 0 }); sende(); };
 $('laden').addEventListener('change', e => {
@@ -376,6 +382,11 @@ $('laden').addEventListener('click', e => {
   } else if (b.dataset.l === 'neu') {
     const id = 's' + jetzt().toString(36); voll('laeden', { art: 's', liste: [...laeden(), { id, name: 'Neuer Laden' }] });
     aktiv = id; try { localStorage.setItem('marktgang-laden', id); } catch { } sende(); maleLaden(); $('lname').focus(); $('lname').select();
+  } else if (b.dataset.l === 'sichern') {
+    const a = document.createElement('a'), d = new Date(), z = n => String(n).padStart(2, '0');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'marktgang', docs })], { type: 'application/json' }));
+    a.download = `marktgang-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+  } else if (b.dataset.l === 'holen') { $('sicherung').click();
   } else if (b.dataset.l === 'weg') {
     const l = laden(); $('laden').close();
     tu(() => {
@@ -383,6 +394,25 @@ $('laden').addEventListener('click', e => {
       voll('laeden', { art: 's', liste: rest }); aktiv = rest[0].id; return `${l.name} entfernt, Einträge stehen jetzt bei ${rest[0].name}`;
     });
   }
+});
+// Nur Einträge übernehmen, deren Felder zur App passen: Die Datei kann von überall kommen.
+function pruefeSicherung(j) {
+  if (j?.app !== 'marktgang' || !j.docs || typeof j.docs !== 'object') return null;
+  const text = v => typeof v === 'string' && v.length > 0 && v.length <= 60, zahlen = (d, ...f) => f.every(k => Number.isFinite(d[k]));
+  const gut = {
+    i: (id, d) => /^i_[a-z0-9]+$/.test(id) && text(d.name) && ABTNAME[d.abt] && text(d.laden) && typeof d.e === 'string' && zahlen(d, 'n', 'am', 't'),
+    p: (id, d) => /^p_[a-z0-9-]+$/.test(id) && text(d.name) && ABTNAME[d.abt] && zahlen(d, 'every', 'last', 'n', 'schlaf'),
+    w: (id, d) => /^weg_[a-z0-9]+$/.test(id) && Array.isArray(d.folge) && d.stimmen && typeof d.stimmen === 'object',
+    s: (id, d) => id === 'laeden' && Array.isArray(d.liste) && d.liste.length > 0 && d.liste.every(l => /^s[a-z0-9]+$/.test(l?.id) && text(l.name)),
+  };
+  return Object.entries(j.docs).filter(([id, d]) => d && Object.hasOwn(gut, d.art) && gut[d.art](id, d));
+}
+$('laden').addEventListener('change', async e => {
+  if (e.target.id !== 'sicherung' || !e.target.files[0]) return;
+  let neu = null; try { neu = pruefeSicherung(JSON.parse(await e.target.files[0].text())); } catch { }
+  $('laden').close();
+  if (!neu) return melde('Das ist keine Sicherung von Marktgang');
+  tu(() => { for (const id of Object.keys(docs)) weg(id); for (const [id, d] of neu) voll(id, d); return 'Sicherung eingespielt'; });
 });
 let zug = null;
 $('laden').addEventListener('pointerdown', e => { const g = e.target.closest('.griff'); if (!g) return; e.preventDefault(); g.setPointerCapture(e.pointerId); zug = g.closest('li'); zug.classList.add('zieht'); });
@@ -437,6 +467,10 @@ $('check').addEventListener('pointerup', loslassen); $('check').addEventListener
 mische(); for (const [id, d] of Object.entries(docs)) if (d.done) gesetzt.add(id);
 zeige(); verbinde();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && bereit && !document.querySelector('dialog[open]')) { aufraeumenWennAlt(); zeige(); sende(); } });
+if (EIGEN) {
+  navigator.serviceWorker?.register('sw.js').catch(() => { });
+  navigator.storage?.persist?.().catch(() => { });
+}
 const heiss = window.claude?.hot;
 heiss?.snapshot?.(() => ({ entwurf: feld.value }));
 heiss?.ready?.(d => { if (d?.entwurf && !feld.value) feld.value = d.entwurf; });

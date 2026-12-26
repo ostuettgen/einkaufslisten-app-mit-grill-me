@@ -1,3 +1,5 @@
+@font-face{font-family:'Doto';font-weight:900;font-display:swap;src:url(schrift/doto.woff2) format('woff2')}
+@font-face{font-family:'Sometype Mono';font-weight:400 700;font-display:swap;src:url(schrift/sometype-mono.woff2) format('woff2')}
 :root{color-scheme:light dark;--tinte:#24222b;--papier:light-dark(#fefefc,#d6d3c9);--grund:light-dark(#ffd21c,#5e0d13);--rot:light-dark(#d5121b,#a50d14);--marker:light-dark(#ffe74a,#f0cc3c);--geraet:#2c2b33;--blass:light-dark(#d9d8d6,#b0ada3);--grau:light-dark(#5e5c66,#45434c);
 --bon:'Sometype Mono',ui-monospace,Menlo,Consolas,monospace;--punkt:'Doto','Sometype Mono',ui-monospace,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
